@@ -4,7 +4,6 @@ import { App } from "./App";
 import "./styles/site.css";
 import "./styles/tokens.css";
 
-document.documentElement.setAttribute("data-theme", "dark");
 document.documentElement.setAttribute("lang", "fa");
 document.documentElement.setAttribute("dir", "rtl");
 

@@ -1,0 +1,8 @@
+/** English header — markup captured 1:1 from swapwallet.app/en */
+export function SiteHeaderEn() {
+  return (
+    <>
+      <header className="site-header en-header" data-open="false" data-menu="closed"><div className="header-inner"><button type="button" className="nav-burger" aria-label="Open menu" aria-expanded={false} aria-controls="mobile-nav"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden={true} data-slot="icon" width="28" height="28"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" /></svg></button><a className="brand" aria-label="SwapWallet home" href="/en"><span className="brand-mark" aria-hidden={true}></span><span className="brand-name">SwapWallet</span></a><nav className="site-nav" aria-label="Main"><a className="nav-trigger" href="/en/prices">Prices</a><a className="nav-trigger" href="/en/coins">Buy crypto</a><a className="nav-trigger" href="/en/tokenized-stocks">Stocks</a><a className="nav-trigger" href="/en/box">Boxes</a><a className="nav-trigger" href="/en/shop">Shop</a><a className="nav-trigger" href="/en/telegram">Telegram</a><a className="nav-trigger" href="/en/fee">Fees</a><a className="nav-trigger" href="/en/mcp-server">MCP server</a></nav><div className="header-actions"><a className="en-lang" href="/" hrefLang="fa" lang="fa" data-analytics="lang-fa">فارسی</a><a className="nav-login" href="/webapp/dashboard?lang=en">Log in</a><a className="nav-signup" href="/en/download">Get the app</a><a className="nav-auth" href="/webapp/dashboard?lang=en">Log in / Sign up</a></div></div></header>
+    </>
+  );
+}

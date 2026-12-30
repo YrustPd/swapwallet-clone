@@ -1,6 +1,7 @@
 /* Runtime design tokens the original site injects via Next.js (not present in its CSS files).
-   Values captured 1:1 from the live swapwallet.app computed styles. */
-:root {
+   Values captured 1:1 from the live swapwallet.app computed styles.
+   Scoped away from /docs, which sets its own font-variable classes on <html>. */
+:root:not(.plexsans_e3a2b1bc-module__TENYcG__variable) {
   --font-azarmehr: "azarmehr", "azarmehr Fallback", Tahoma, system-ui, sans-serif;
   --font-pinar: "pinar";
   --font-sans: "azarmehr", "azarmehr Fallback", Tahoma, system-ui, sans-serif, "Tahoma", system-ui, -apple-system, sans-serif;

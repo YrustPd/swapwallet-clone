@@ -17,6 +17,7 @@ function walk(dir) {
       const txt = fs.readFileSync(p, "utf8");
       // only real asset references (src/poster), not hrefs to pages
       for (const m of txt.matchAll(/\b(?:src|poster|content)=["'](\/[^"')\s]+\.(?:webp|png|jpe?g|svg|gif|mp4|webm|apk|ico|woff2?))["']/g)) refs.add(m[1]);
+      for (const m of txt.matchAll(/["'](\/landing\/[^"')\s]+\.(?:webp|png|jpe?g|svg|gif|mp4|webm))["']/g)) refs.add(m[1]);
     }
   }
 }
@@ -36,6 +37,8 @@ function remoteUrl(u) {
   // /img/shop/products/<id>/<file> <- https://swapwallet.app/media/public/media/shop/products/<id>/<file>
   if (u.startsWith("/img/shop/")) return `https://swapwallet.app/media/public/media/${u.slice("/img/".length)}`;
   if (u.startsWith("/media/public/")) return `https://swapwallet.app${u}`;
+  // anything else under /landing/* is served from the same path on the original
+  if (u.startsWith("/landing/")) return `https://swapwallet.app${u}`;
   return null;
 }
 

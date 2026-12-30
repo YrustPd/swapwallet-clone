@@ -31,6 +31,40 @@ css = css.replace(/\/landing\/fonts\//g, "/fonts/");
 css = css.replace(/url\((['"]?)\/landing\/swapwallet-mark\.svg\1\)/g, "url(/img/swapwallet-mark.svg)");
 css = css.replace(/\/landing\/_next\/static\/media\//g, "/img/");
 
+// ---- scope landing globals away from /docs ----
+// In the original each route ships its own CSS; here they're concatenated, so the landing's
+// bare-element rules would leak into the /docs shell. Prefix them with :where(:not(.ad-root))?
+// Simpler & exact: wrap each in :root:not(<docs font class>) — matches everywhere except /docs.
+// :where() keeps specificity at 0 so these stay bare-element rules (original specificity), only scoped.
+const NOT_DOCS = ':where(:root:not(.plexsans_e3a2b1bc-module__TENYcG__variable)) ';
+const GLOBAL_RULES = [
+  [/^html,body\{margin:0;padding:0\}/, (m) => `${NOT_DOCS}html,${NOT_DOCS}body{margin:0;padding:0}`],
+  [/^body\{background:var\(--bg\);color:var\(--text\);font-family:var\(--font-sans\);[^}]*\}/, (m) => NOT_DOCS + m.slice(0, -1).replace(/^/, "") + "}" /* keep as-is but scoped */],
+  [/^main\{flex:1 0 auto\}/, (m) => NOT_DOCS + m],
+  [/^h1,h2,h3,h4\{[^}]*\}/, (m) => NOT_DOCS + m],
+  [/^h1\{[^}]*\}/, (m) => NOT_DOCS + m],
+  [/^h2\{[^}]*\}/, (m) => NOT_DOCS + m],
+  [/^h3\{[^}]*\}/, (m) => NOT_DOCS + m],
+  [/^p\{margin:0\}/, (m) => NOT_DOCS + m],
+];
+{
+  // operate on the top-level (non-nested) occurrences only: split on "}" boundaries at depth 0 is hard with
+  // minified css; instead target the exact strings we saw in the source.
+  const exact = [
+    ["html,body{margin:0;padding:0}", `${NOT_DOCS}html,${NOT_DOCS}body{margin:0;padding:0}`],
+    ["body{background:var(--bg);color:var(--text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;text-rendering:optimizelegibility;flex-direction:column;min-height:100vh;font-size:1.0625rem;line-height:1.85;display:flex}", (m) => NOT_DOCS + m],
+    ["main{flex:1 0 auto}", `${NOT_DOCS}main{flex:1 0 auto}`],
+    ["h1,h2,h3,h4{color:var(--ink);font-family:var(--font-display);letter-spacing:-.01em;text-wrap:balance;margin:0;font-weight:700;line-height:1.24}", `${NOT_DOCS}h1,${NOT_DOCS}h2,${NOT_DOCS}h3,${NOT_DOCS}h4{color:var(--ink);font-family:var(--font-display);letter-spacing:-.01em;text-wrap:balance;margin:0;font-weight:700;line-height:1.24}`],
+    ["h1{letter-spacing:-.02em;font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.16}", `${NOT_DOCS}h1{letter-spacing:-.02em;font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.16}`],
+    ["h2{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700}", `${NOT_DOCS}h2{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700}`],
+    ["h3{font-size:1.3rem;font-weight:700}", `${NOT_DOCS}h3{font-size:1.3rem;font-weight:700}`],
+    ["p{margin:0}", `${NOT_DOCS}p{margin:0}`],
+  ];
+  let n = 0;
+  for (const [from, to] of exact) { const t = typeof to === "function" ? to(from) : to; if (css.includes(from)) { css = css.replace(from, t); n++; } }
+  console.log(`scoped ${n} landing global rules away from /docs`);
+}
+
 // Vite mis-parses `url(x)format("woff2")` (no space) as a relative asset path — insert a space
 css = css.replace(/\)format\(/g, ") format(");
 fs.writeFileSync(OUT, css);

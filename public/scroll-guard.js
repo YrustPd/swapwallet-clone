@@ -4,6 +4,18 @@
 // single viewport tall, so the browser swallows wheel/touch scrolling and scroll restoration.
 // We remember the intent here and replay it once the page has grown.
 (function () {
+  // Theme + device detection — verbatim from the original's inline <head> script:
+  //   blog/tags pages are light; device comes from the UA (ios | android | desktop) and drives
+  //   [data-device=…] CSS (store buttons, QR card, platform picker).
+  try {
+    var p = location.pathname.replace(/^\/en(?=\/|$)/, "");
+    var light = /^\/(blog|tags|docs)(\/|$)/.test(p);
+    var h = document.documentElement;
+    h.setAttribute("data-theme", light ? "light" : "dark");
+    var u = navigator.userAgent;
+    h.setAttribute("data-device", /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "ios" : /Android/i.test(u) ? "android" : "desktop");
+  } catch (e) {}
+
   if (!("scrollRestoration" in history)) return;
   history.scrollRestoration = "manual";
 

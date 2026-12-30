@@ -40,6 +40,7 @@ const BOOL_ATTRS = new Set(["muted", "playsinline", "open", "inert", "loop", "di
 function convertTag(tag, ctx) {
   const selfClose = tag.endsWith("/>");
   const name = tag.match(/^<([a-zA-Z][a-zA-Z0-9-]*)/)?.[1];
+  if (!name) return ""; // <!doctype>, <?xml?>, stray < — drop
   const attrsStr = tag.slice(name.length + 1, selfClose ? -2 : -1);
   const preAlt = name === "img" ? (tag.match(/\balt="([^"]*)"/)?.[1] ?? ctx.alt) : ctx.alt;
   const attrs = [];
@@ -56,6 +57,8 @@ function convertTag(tag, ctx) {
       if (rawName === "alt") ctx.alt = v;
       if (rawName === "srcset" || rawName === "srcSet") continue;
       if (n === "tabIndex") { attrs.push(`tabIndex={${v}}`); continue; }
+      // hidden="until-found" is valid HTML but not in React's TS types yet
+      if (rawName === "hidden" && v === "until-found") { attrs.push(`hidden={"until-found" as unknown as boolean}`); continue; }
       if (n.startsWith("aria-") && (v === "true" || v === "false")) { attrs.push(`${n}={${v}}`); continue; }
       if (BOOL_ATTRS.has(rawName) && v === "") { attrs.push(n); continue; }
       if (n === "style") {
@@ -97,6 +100,8 @@ function toJsx(input) {
 
 // Strip scripts/styles/noscript/comments/link/meta; drop 3rd-party widgets & JSON-LD
 function clean(html) {
+  // Next.js client chrome (route announcer, error overlay mounts) — not part of the page
+  html = html.replace(/<next-route-announcer[^>]*>[\s\S]*?<\/next-route-announcer>/g, "").replace(/<next-route-announcer[^>]*\/>/g, "");
   return html
     .replace(/<script[^>]*>[\s\S]*?<\/script>/g, "")
     .replace(/<style[^>]*>[\s\S]*?<\/style>/g, "")
@@ -105,13 +110,22 @@ function clean(html) {
     .replace(/<(link|meta)[^>]*>/g, "");
 }
 
-// Extract <main> inner (between <main> and </main>), excluding header/footer.
+// Extract the page body: <main> when present; otherwise everything between </header> and <footer>
+// (some pages, e.g. /docs, use a custom <div class="ad-shell"> layout without <main>).
 function mainInner(html) {
   const s = html.indexOf("<main");
   const sEnd = html.indexOf(">", s) + 1;
   const e = html.lastIndexOf("</main>");
-  if (s === -1 || e === -1) return html;
-  return html.slice(sEnd, e);
+  if (s !== -1 && e !== -1) return html.slice(sEnd, e);
+  // /docs uses its own shell (.ad-root) with a different header/footer — take the whole shell
+  // and the page component will render without the SwapWallet chrome.
+  const ad = html.indexOf('<div class="ad-root"');
+  const bodyEnd = html.lastIndexOf("</body>");
+  if (ad !== -1 && bodyEnd > ad) return html.slice(ad, bodyEnd);
+  const hEnd = html.indexOf("</header>");
+  const fStart = html.indexOf('<footer class="site-footer"');
+  if (hEnd !== -1 && fStart !== -1) return html.slice(hEnd + "</header>".length, fStart);
+  return html;
 }
 
 const slugToName = (slug) => "P" + slug.replace(/[^a-zA-Z0-9]/g, "_").replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
@@ -126,7 +140,9 @@ for (const slug of pages) {
   const title = (fs.readFileSync(file, "utf8").match(/<title[^>]*>([^<]*)<\/title>/) || [])[1] || slug;
   const comp = slugToName(slug);
   const jsx = toJsx(inner).split("\n").map((l) => (l.trim() ? "      " + l.trim() : "")).filter(Boolean).join("\n");
-  const src = `${jsx.includes("CSSProperties") ? 'import type { CSSProperties } from "react";\n\n' : ""}/** ${title.replace(/\*/g, "")} — markup captured 1:1 from swapwallet.app/${slug} */\nexport function ${comp}() {\n  return (\n    <main>\n${jsx.replace(/^<main[^>]*>|<\/main>$/g, "")}\n    </main>\n  );\n}\n`;
+  const bare = jsx.trimStart().startsWith('<div className="ad-root"');
+  const body = bare ? jsx : `<main>\n${jsx.replace(/^<main[^>]*>|<\/main>$/g, "")}\n</main>`;
+  const src = `${jsx.includes("CSSProperties") ? 'import type { CSSProperties } from "react";\n\n' : ""}/** ${title.replace(/\*/g, "")} — markup captured 1:1 from swapwallet.app/${slug} */\nexport function ${comp}() {\n  return (\n    <>\n${body}\n    </>\n  );\n}\n`;
   fs.writeFileSync(path.join(OUT, `${comp}.tsx`), src);
   console.log(`✓ ${comp}.tsx  (${(src.length / 1024).toFixed(0)} KB)  ${title.slice(0, 50)}`);
 }
