@@ -31,7 +31,7 @@ The original is a Next.js app. Instead of re-writing the UI from screenshots, th
 1. **Stylesheet** — all 37 CSS chunks the site loads (one per route) are concatenated into `src/styles/site.css`, with asset URLs rewritten to local paths. Font-face rules live in `public/css/fonts.css`.
 2. **Markup** — every page's server-rendered DOM is captured and converted 1:1 into JSX (`scripts/html-to-jsx.mjs`, `scripts/build-pages.mjs`), keeping the original class names and structure.
 3. **Runtime tokens** — a handful of CSS variables (`--font-sans`, `--font-display`, …) are injected by Next.js at runtime rather than in CSS; they're restored in `src/styles/tokens.css`.
-4. **Behaviour** — the small amount of JS the original needs is re-implemented as hooks: scroll-reveal, the mega-menu, the hero coin video, the phone carousel, and the animated "players" (`data-play`).
+4. **Behaviour** — the site's own React components run unchanged. `public/original/` holds the original turbopack bundle (22 chunks, 1.2 MB) and a small bridge that instantiates only the modules we need — `HeroCoin` (two alternating webm loops with hq/light + alpha-format detection), `UsesWalkthrough` (the 4-screen phone stage: buy → swap → send → shop, with typing/tap animations), `Reveal`, `Play` — while Next's router, Sentry and analytics stay dormant (turbopack is lazy). The whole clone renders with the bundle's React so hooks are a single instance (`vite.config.ts` aliases `react` to it). Props for the walkthrough are decoded from the page's React Flight payload (`src/flight.ts`).
 5. **Assets** — 360+ files (fonts, 3D illustrations, coin icons, product images, hero webm loops) downloaded and served from `public/`.
 
 ### Verification
@@ -76,6 +76,8 @@ src/
 ├── pages/           HomePage + one component per route (P*.tsx)
 ├── hooks/           useReveal, usePlayers, useUsesCarousel
 ├── styles/          site.css (original 37 chunks), tokens.css
+├── flight.ts        RSC flight-payload → React elements
+├── original.ts      typed access to the bridged original modules
 ├── router.tsx       pathname router + SPA link interception
 └── App.tsx          route table
 public/
@@ -85,6 +87,7 @@ public/
 ├── hero/            spinning-coin webm loops + poster
 ├── xst/             tokenized-stocks reel
 ├── blog/            post covers
+├── original/        the site's own JS bundle + bridge.js
 └── brands/          store badges, social icons
 scripts/             build-css, html-to-jsx, build-pages, build-mega, sync-assets
 ```

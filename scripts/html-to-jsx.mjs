@@ -184,4 +184,50 @@ for (const s of sections) {
   fs.writeFileSync(`${OUT}/${n}.tsx`, wrap(n, toJsx(s.jsx)));
   console.log(`${n}.tsx`.padEnd(24), `<section class="${s.cls}">`);
 }
+// Hero: replace the static .hero-stage inner with the original <HeroStage/> component
+try {
+  const f = `${OUT}/SHero.tsx`;
+  let t = fs.readFileSync(f, "utf8");
+  t = t.replace(/^(import type[^\n]*\n)?/, (m) => `${m ?? ""}import { HeroStage } from "./HeroStage";\n`);
+  // .hero-stage (with .hero-glow + .hero-coin) → .hero-stage containing <HeroStage/> (glow + real <HeroCoin/>)
+  const hs = t.indexOf('<div className="hero-stage"');
+  const hse = t.lastIndexOf("</section>");
+  if (hs !== -1 && hse > hs) t = t.slice(0, hs) + '<HeroStage /></div></section>' + t.slice(hse + "</section>".length);
+  fs.writeFileSync(f, t);
+  console.log("SHero.tsx: hero-stage → <HeroStage/>");
+} catch (e) { console.log("SHero patch skipped:", e.message); }
+
+// Chapters ("one balance, four uses"): keep the static header, replace the rest with the original
+// <UsesWalkthrough/> (phone stage + counter + steps are all rendered by it).
+try {
+  const f = `${OUT}/SLandchapters.tsx`;
+  let t = fs.readFileSync(f, "utf8");
+  t = t.replace(/^(import type[^\n]*\n)?/, (m) => `${m ?? ""}import { UsesStage } from "./UsesStage";\n`);
+  // container > header + .hm-uw(…) → container > header + <UsesStage/>
+  const hIdx = t.indexOf("</header>");
+  const uwIdx = t.indexOf('<div className="hm-uw tgm-scope">', hIdx);
+  const secEnd = t.lastIndexOf("</section>");
+  if (hIdx !== -1 && uwIdx !== -1 && secEnd > uwIdx) {
+    t = t.slice(0, hIdx + "</header>".length) + "<UsesStage /></div>" + t.slice(secEnd);
+  }
+  fs.writeFileSync(f, t);
+  console.log("SLandchapters.tsx: body → <UsesStage/>");
+} catch (e) { console.log("SLandchapters patch skipped:", e.message); }
+
+// .hm-box-art is rendered by a client-only <Play once className="hm-box-art"> in the original
+// (so SSR HTML has no data-play). Arm it here so the Play behaviour picks it up like the others.
+try {
+  const f = `${OUT}/SHmbox.tsx`;
+  let t = fs.readFileSync(f, "utf8");
+  t = t.replace('<div className="hm-box-art">', '<div className="hm-box-art" data-play="armed">');
+  fs.writeFileSync(f, t);
+} catch (e) { console.log("SHmbox patch skipped:", e.message); }
+
+for (const f of ["SHero", "SLandchapters"]) {
+  const fp = `${OUT}/${f}.tsx`;
+  let t = fs.readFileSync(fp, "utf8");
+  if (!t.includes("as CSSProperties")) t = t.replace(/^import type \{ CSSProperties \} from "react";\n/, "");
+  fs.writeFileSync(fp, t);
+}
+
 console.log(`\n${sections.length} sections + header + footer`);

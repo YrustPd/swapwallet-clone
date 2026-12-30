@@ -17,8 +17,7 @@ import { PBlog } from "./pages/PBlog";
 import { PAmlChecker } from "./pages/PAmlChecker";
 import { PCurrencyConverter } from "./pages/PCurrencyConverter";
 import { LinkInterceptor, useRoute } from "./router";
-import { useReveal } from "./hooks/useReveal";
-import { usePlayers, useUsesCarousel } from "./hooks/usePlayers";
+import { useOriginalBehaviours } from "./hooks/useOriginalBehaviours";
 
 type Page = { comp: () => React.JSX.Element; title: string };
 
@@ -46,9 +45,7 @@ export function App() {
   const isHome = path === "/";
   document.title = isHome ? "سواپ‌ولت | خرید، فروش و انتقال تتر و ارز دیجیتال" : page?.title ?? "سواپ‌ولت";
 
-  useReveal(path);
-  usePlayers(path);
-  useUsesCarousel(path);
+  useOriginalBehaviours(path);
 
   return (
     <LinkInterceptor>
