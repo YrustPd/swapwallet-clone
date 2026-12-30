@@ -132,8 +132,11 @@ const slugToName = (slug) => "P" + slug.replace(/[^a-zA-Z0-9]/g, "_").replace(/(
 
 const pages = process.argv.slice(2);
 if (!pages.length) { console.error("usage: node build-pages.mjs <slug> [<slug> ...]"); process.exit(1); }
+const TITLES_FILE = path.join(OUT, "..", "data", "titles.json");
+const titles = fs.existsSync(TITLES_FILE) ? JSON.parse(fs.readFileSync(TITLES_FILE, "utf8")) : {};
 for (const slug of pages) {
-  const file = path.join(LAND, `dom-${slug}.html`);
+  // template pages (coins/*, buy/*, …) are captured into landing/tpl by batch-capture.mjs
+  const file = fs.existsSync(path.join(LAND, `tpl/dom-${slug}.html`)) ? path.join(LAND, `tpl/dom-${slug}.html`) : path.join(LAND, `dom-${slug}.html`);
   if (!fs.existsSync(file)) { console.log(`✗ ${slug}: no dom file`); continue; }
   const raw = clean(fs.readFileSync(file, "utf8"));
   const inner = mainInner(raw);
@@ -144,5 +147,8 @@ for (const slug of pages) {
   const body = bare ? jsx : `<main>\n${jsx.replace(/^<main[^>]*>|<\/main>$/g, "")}\n</main>`;
   const src = `${jsx.includes("CSSProperties") ? 'import type { CSSProperties } from "react";\n\n' : ""}/** ${title.replace(/\*/g, "")} — markup captured 1:1 from swapwallet.app/${slug} */\nexport function ${comp}() {\n  return (\n    <>\n${body}\n    </>\n  );\n}\n`;
   fs.writeFileSync(path.join(OUT, `${comp}.tsx`), src);
+  titles[slug] = title;
   console.log(`✓ ${comp}.tsx  (${(src.length / 1024).toFixed(0)} KB)  ${title.slice(0, 50)}`);
 }
+fs.mkdirSync(path.dirname(TITLES_FILE), { recursive: true });
+fs.writeFileSync(TITLES_FILE, JSON.stringify(titles, null, 2));

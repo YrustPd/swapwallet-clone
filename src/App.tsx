@@ -1,3 +1,4 @@
+import React, { Suspense } from "react";
 import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteHeaderEn } from "./components/SiteHeaderEn";
@@ -39,10 +40,11 @@ import { PEnContact } from "./pages/PEnContact";
 import { PEnTokenizedStocks } from "./pages/PEnTokenizedStocks";
 import { PEnCurrencyConverter } from "./pages/PEnCurrencyConverter";
 import { LinkInterceptor, useRoute } from "./router";
+import { DYNAMIC_PAGES } from "./routes.generated";
 import { useOriginalBehaviours } from "./hooks/useOriginalBehaviours";
 import { useImageLoad } from "./hooks/useImageLoad";
 
-type Page = { comp: () => React.JSX.Element; title: string };
+type Page = { comp: React.ComponentType; title: string; lang?: string };
 
 /** path → page (markup captured 1:1 from the original). */
 const PAGES: Record<string, Page> = {
@@ -85,7 +87,7 @@ const PAGES: Record<string, Page> = {
 
 export function App() {
   const path = useRoute();
-  const page = PAGES[path];
+  const page = PAGES[path] ?? DYNAMIC_PAGES[path];
   const isHome = path === "/";
   const isEn = path.startsWith("/en");
   document.title = isHome ? "سواپ‌ولت | خرید، فروش و انتقال تتر و ارز دیجیتال" : page?.title ?? "سواپ‌ولت";
@@ -107,14 +109,14 @@ export function App() {
   useImageLoad(path);
 
   // /docs ships its own shell (.ad-root with its own header/footer) — render it bare
-  if (path === "/docs" || path.startsWith("/docs/")) return <LinkInterceptor>{page ? <page.comp /> : <NotFound />}</LinkInterceptor>;
+  if (path === "/docs" || path.startsWith("/docs/")) return <LinkInterceptor>{page ? <Suspense fallback={null}><page.comp /></Suspense> : <NotFound />}</LinkInterceptor>;
 
   const Header = isEn ? SiteHeaderEn : SiteHeader;
   const Footer = isEn ? SiteFooterEn : SiteFooter;
   return (
     <LinkInterceptor>
       <Header />
-      {isHome ? <HomePage /> : page ? <page.comp /> : <NotFound />}
+      {isHome ? <HomePage /> : page ? <Suspense fallback={null}><page.comp /></Suspense> : <NotFound />}
       <Footer />
       <ChatLauncher />
     </LinkInterceptor>

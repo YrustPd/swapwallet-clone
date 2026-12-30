@@ -1,46 +1,64 @@
-// Convert React Flight (RSC) element arrays into real React elements at runtime.
-// Flight element: ["$", type, key, props] where type is a tag string, "$Lxx" client ref, or "$Sreact.fragment".
+// flight → JSX: render an RSC element tree as real React elements (bundle's jsx runtime).
+// Handles the client refs the coin/buy/converter pages use by rendering their SSR output
+// (which we don't have) as nothing — but those are only interactive widgets (charts, forms),
+// and we replace them with captured static markup where available.
 import type React from "react";
 
-type FlightNode = null | undefined | string | number | boolean | FlightElement | FlightNode[];
-type FlightElement = ["$", string, string | null, Record<string, unknown> | null];
+type FlightNode = null | undefined | string | number | boolean | FlightElement | FlightNode[] | Record<string, unknown>;
+type FlightElement = ["$", string | null, string | null, Record<string, unknown> | null];
 
-/** Convert a Flight element tree into React elements using the bundle's own jsx runtime. */
+let O: { jsx: typeof import("react/jsx-runtime"); react: typeof React } | null = null;
+function rt() { O ??= (window as unknown as { __SW_ORIGINAL__: { jsx: typeof import("react/jsx-runtime"); react: typeof React } }).__SW_ORIGINAL__; if (!O) throw new Error("bridge not ready"); return O; }
+
 export function fromFlight(node: FlightNode): React.ReactNode {
-  const O = window.__SW_ORIGINAL__;
-  if (!O) throw new Error("bridge not ready");
-  const { jsx, jsxs, Fragment } = O.jsx;
-  const R = O.react;
+  const { jsx, jsxs, Fragment } = rt().jsx;
+  const R = rt().react;
 
   const conv = (n: FlightNode): React.ReactNode => {
     if (n === null || n === undefined || typeof n !== "object") return n as React.ReactNode;
     if (Array.isArray(n)) {
-      // an element
       if (n[0] === "$") {
         const [, type, , props] = n as FlightElement;
         const p = { ...(props ?? {}) } as Record<string, unknown>;
-        // React Flight encodes "no ref" as the string "$undefined"; the client replaces it before rendering.
         if (p.ref === "$undefined") delete p.ref;
-        if ("children" in p) p.children = conv(p.children as FlightNode);
-        // Client component refs: next/link ($L16) renders a plain <a> on the client (prefetch is a no-op here).
-        // Any other client ref we can't resolve offline renders nothing.
-        if (typeof type === "string" && type.startsWith("$L")) {
+        if ("children" in p) p.children = conv(p.children as unknown as FlightNode);
+        if (typeof type !== "string") return null;
+        if (type === "$Sreact.fragment") return jsx(Fragment, p);
+        if (type.startsWith("$L")) {
           if (type === "$L16") { delete p.prefetch; return jsx("a", p); }
-          return null;
+          return null; // other client components (charts, forms) — not renderable offline
         }
-        if (type === "$Sreact.fragment" || type === "react.fragment") return jsx(Fragment, p);
-        const el = Array.isArray(p.children) ? jsxs(type as React.ElementType, p) : jsx(type as React.ElementType, p);
-        return el;
+        return Array.isArray(p.children) ? jsxs(type as React.ElementType, p) : jsx(type as React.ElementType, p);
       }
-      // a list of nodes
-      return (n as FlightNode[]).map((c, i) => {
-        const r = conv(c);
-        return typeof r === "object" && r !== null ? (R.cloneElement(r as React.ReactElement, { key: i })) : r;
-      });
+      if (!Array.isArray(n)) return n as unknown as React.ReactNode;
+      const out: React.ReactNode[] = [];
+      for (let i = 0; i < n.length; i++) { const r = conv(n[i]); out.push(typeof r === "object" && r !== null ? R.cloneElement(r as React.ReactElement, { key: i }) : r); }
+      return out;
     }
-    // plain object (e.g. style) — pass through
     return n as unknown as React.ReactNode;
   };
   return conv(node);
 }
 
+/** Parse the RSC flight payload of a captured page into its rows (id → parsed JSON). */
+export function parseFlight(payload: string): Record<string, unknown> {
+  const rows: Record<string, unknown> = {};
+  for (const line of payload.split("\n")) {
+    const m = line.match(/^([0-9a-fA-F]+):([A-Z])([\s\S]*)$/);
+    if (!m) continue;
+    try { rows[m[1]] = JSON.parse(m[3]); } catch { /* I/E rows are not JSON */ }
+  }
+  return rows;
+}
+
+/** Find the row that is the page's root element: ["$","main",null,{...}] or has the deepest tree. */
+export function findMain(rows: Record<string, unknown>): FlightElement | null {
+  let best: FlightElement | null = null, bestLen = 0;
+  for (const v of Object.values(rows)) {
+    if (Array.isArray(v) && v[0] === "$" && typeof v[1] === "string") {
+      const len = JSON.stringify(v).length;
+      if (v[1] === "main" || v[1] === "div" || v[1] === "section") if (len > bestLen) { best = v as FlightElement; bestLen = len; }
+    }
+  }
+  return best;
+}
