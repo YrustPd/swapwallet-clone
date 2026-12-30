@@ -9,38 +9,74 @@ import { useEffect } from "react";
  *
  * Our markup was captured with those wrappers already present (data-play="armed"), so we run
  * the exact same observer logic against the existing DOM instead of re-wrapping.
+ *
+ * Two things differ from the original and must be handled:
+ *  - layout settles late here (the bridge mounts HeroCoin/UsesWalkthrough, lazy images load),
+ *    so "is it in the viewport?" must be re-evaluated after each settle, not only on mount;
+ *  - the browser may restore a previous scroll position after reload, leaving elements that
+ *    were armed at the top now in view without an intersection event → re-check on scroll settle.
  */
 export function useOriginalBehaviours(path: string) {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    // --- Reveal (verbatim from module 404990) ---
     const revealEls = Array.from(document.querySelectorAll<HTMLElement>(".landing [data-reveal]"));
+    const players = Array.from(document.querySelectorAll<HTMLElement>("[data-play]"));
+    if (!revealEls.length && !players.length) return;
+
     let revealIo: IntersectionObserver | null = null;
-    if (revealEls.length) {
-      revealIo = new IntersectionObserver(
-        (entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); revealIo!.unobserve(e.target); } },
-        { rootMargin: "0px 0px -9% 0px", threshold: 0.1 }
-      );
-      for (const el of revealEls) {
-        if (el.getBoundingClientRect().top < 0.92 * window.innerHeight) continue; // already in view → no reveal
-        el.classList.add("reveal-armed");
-        revealIo.observe(el);
+    const playerIos = new Map<HTMLElement, IntersectionObserver>();
+    const armed = new Set<HTMLElement>();
+    const done = new Set<HTMLElement>();
+
+    const inView = (el: HTMLElement) => el.getBoundingClientRect().top < 0.92 * window.innerHeight;
+
+    const arm = (el: HTMLElement, isReveal: boolean) => {
+      if (done.has(el) || armed.has(el)) return;
+      if (inView(el)) {
+        // already visible at (re)evaluation → show immediately, same as the original's mount path
+        if (isReveal) el.classList.remove("reveal-armed"); else el.setAttribute("data-play", "on");
+        done.add(el);
+        return;
       }
-    }
-
-    // --- Play once (verbatim from module 455073, `once` branch) ---
-    const players = Array.from(document.querySelectorAll<HTMLElement>('[data-play]'));
-    const ios: IntersectionObserver[] = [];
-    for (const el of players) {
-      el.setAttribute("data-play", "");
-      if (el.getBoundingClientRect().top < 0.92 * window.innerHeight) continue; // in view at mount → stays off (no arm)
-      el.setAttribute("data-play", "armed");
-      const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.setAttribute("data-play", "on"); io.disconnect(); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.15 });
+      if (isReveal) { el.classList.add("reveal-armed"); }
+      else { el.setAttribute("data-play", "armed"); }
+      const io = new IntersectionObserver(
+        (entries) => { for (const e of entries) if (e.isIntersecting) { if (isReveal) e.target.classList.add("is-in"); else e.target.setAttribute("data-play", "on"); done.add(el); armed.delete(el); io.disconnect(); } },
+        isReveal ? { rootMargin: "0px 0px -9% 0px", threshold: 0.1 } : { rootMargin: "0px 0px -12% 0px", threshold: 0.15 }
+      );
       io.observe(el);
-      ios.push(io);
-    }
+      armed.add(el);
+      if (!isReveal) playerIos.set(el, io); else revealIo = io;
+    };
 
-    return () => { revealIo?.disconnect(); ios.forEach((i) => i.disconnect()); };
+    const evaluateAll = () => {
+      for (const el of revealEls) if (!done.has(el)) arm(el, true);
+      for (const el of players) if (!done.has(el)) arm(el, false);
+    };
+
+    // 1) mount; 2) after the browser's scroll restoration (if any) settles; 3) as layout settles
+    evaluateAll();
+    const t1 = window.setTimeout(evaluateAll, 400);
+    const t2 = window.setTimeout(evaluateAll, 1500);
+    const t3 = window.setTimeout(evaluateAll, 3500);
+    // an element we armed can become visible without an intersection event if the layout above it
+    // shrinks (images/fonts settle) — poll cheaply a few times, then stop
+    let polls = 0;
+    const poll = window.setInterval(() => { if (++polls > 20) { window.clearInterval(poll); return; } evaluateAll(); }, 500);
+    // when the user scrolls, anything armed that is now in view but didn't fire (restored scroll,
+    // anchor jump) gets shown on the next scroll settle
+    let scrollTimer: number | undefined;
+    const onScroll = () => { window.clearTimeout(scrollTimer); scrollTimer = window.setTimeout(evaluateAll, 180); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    return () => {
+      for (const t of [t1, t2, t3]) window.clearTimeout(t);
+      window.clearInterval(poll);
+      window.clearTimeout(scrollTimer);
+      window.removeEventListener("scroll", onScroll);
+      revealIo?.disconnect();
+      playerIos.forEach((io) => io.disconnect());
+    };
   }, [path]);
 }

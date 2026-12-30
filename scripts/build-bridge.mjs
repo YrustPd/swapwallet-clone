@@ -9,6 +9,8 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 const files = fs.readdirSync(JS).filter((f) => f.endsWith(".js"));
+// runtime first — the bridge awaits it before pushing the rest
+files.sort((a, b) => (a.startsWith("turbopack-") ? -1 : b.startsWith("turbopack-") ? 1 : 0));
 const runtimeFile = files.find((f) => f.startsWith("turbopack-"));
 for (const f of files) fs.copyFileSync(path.join(JS, f), path.join(OUT, f));
 
@@ -45,7 +47,10 @@ const bootstrap = `// swapwallet-clone · bridge to the original site's React co
 
   if (!window.__SW_ORIGINAL_READY__) {
     window.__SW_ORIGINAL_READY__ = (async () => {
-      for (const f of FILES) await loadScript(BASE + f);
+      // Runtime first (it defines TURBOPACK.push); all other chunks push into its queue, so they
+      // can be fetched in parallel — order of execution is preserved by the queue.
+      await loadScript(BASE + FILES[0]);
+      await Promise.all(FILES.slice(1).map((f) => loadScript(BASE + f)));
 
       // Probe module: when instantiated, re-export the wanted modules on window.
       const probeId = 999999;
