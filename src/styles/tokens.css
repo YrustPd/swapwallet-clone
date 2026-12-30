@@ -1,0 +1,9 @@
+/* Runtime design tokens the original site injects via Next.js (not present in its CSS files).
+   Values captured 1:1 from the live swapwallet.app computed styles. */
+:root {
+  --font-azarmehr: "azarmehr", "azarmehr Fallback", Tahoma, system-ui, sans-serif;
+  --font-pinar: "pinar";
+  --font-sans: "azarmehr", "azarmehr Fallback", Tahoma, system-ui, sans-serif, "Tahoma", system-ui, -apple-system, sans-serif;
+  --font-display: "pinar", "azarmehr", "azarmehr Fallback", Tahoma, system-ui, sans-serif, "Tahoma", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "Menlo", "Consolas", monospace;
+}
