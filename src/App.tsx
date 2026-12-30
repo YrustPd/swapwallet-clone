@@ -18,6 +18,7 @@ import { PAmlChecker } from "./pages/PAmlChecker";
 import { PCurrencyConverter } from "./pages/PCurrencyConverter";
 import { LinkInterceptor, useRoute } from "./router";
 import { useOriginalBehaviours } from "./hooks/useOriginalBehaviours";
+import { useImageLoad } from "./hooks/useImageLoad";
 
 type Page = { comp: () => React.JSX.Element; title: string };
 
@@ -46,6 +47,7 @@ export function App() {
   document.title = isHome ? "سواپ‌ولت | خرید، فروش و انتقال تتر و ارز دیجیتال" : page?.title ?? "سواپ‌ولت";
 
   useOriginalBehaviours(path);
+  useImageLoad(path);
 
   return (
     <LinkInterceptor>
