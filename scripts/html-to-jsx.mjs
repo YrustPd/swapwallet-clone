@@ -169,9 +169,10 @@ const compName = (cls) => {
 // the FAQ block is a <div class="land-sec land-faq"> (not a <section>) — capture it explicitly
 const faqStart = landing.indexOf('<div class="land-sec land-faq"');
 if (faqStart !== -1) {
-  const faqInner = landing.indexOf('<section class="faq"', faqStart);
-  const faqEnd = landing.indexOf("</section>", faqInner) + "</section>".length;
-  sections.push({ cls: "land-faq", jsx: landing.slice(faqStart, faqEnd) + "</div></div>" });
+  // the block is: div.land-faq > div.land-faq-inner > section.faq + p.land-faq-more
+  const moreStart = landing.indexOf('<p class="land-faq-more"', faqStart);
+  const moreEnd = moreStart === -1 ? landing.indexOf("</section>", faqStart) + "</section>".length : landing.indexOf("</p>", moreStart) + "</p>".length;
+  sections.push({ cls: "land-faq", jsx: landing.slice(faqStart, moreEnd) + "</div></div>" });
 }
 
 // SiteHeader is hand-written (has mega-menu behaviour) — don't overwrite it here.

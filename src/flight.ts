@@ -22,8 +22,12 @@ export function fromFlight(node: FlightNode): React.ReactNode {
         // React Flight encodes "no ref" as the string "$undefined"; the client replaces it before rendering.
         if (p.ref === "$undefined") delete p.ref;
         if ("children" in p) p.children = conv(p.children as FlightNode);
-        // client component refs ("$Lxx") are not available offline → render a harmless placeholder
-        if (typeof type === "string" && type.startsWith("$L")) return null;
+        // Client component refs: next/link ($L16) renders a plain <a> on the client (prefetch is a no-op here).
+        // Any other client ref we can't resolve offline renders nothing.
+        if (typeof type === "string" && type.startsWith("$L")) {
+          if (type === "$L16") { delete p.prefetch; return jsx("a", p); }
+          return null;
+        }
         if (type === "$Sreact.fragment" || type === "react.fragment") return jsx(Fragment, p);
         const el = Array.isArray(p.children) ? jsxs(type as React.ElementType, p) : jsx(type as React.ElementType, p);
         return el;
